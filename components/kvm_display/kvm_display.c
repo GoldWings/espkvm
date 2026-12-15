@@ -54,6 +54,7 @@ extern const kvm_display_driver_t kvm_display_ssd1315;
 extern const kvm_display_driver_t kvm_display_sh1107;
 extern const kvm_display_driver_t kvm_display_st7789;
 extern const kvm_display_driver_t kvm_display_dsi_ek79007;
+extern const kvm_display_driver_t kvm_display_st7735;
 
 static const kvm_display_driver_t *const s_drivers[] = {
     &kvm_display_ssd1306,
@@ -63,6 +64,7 @@ static const kvm_display_driver_t *const s_drivers[] = {
     &kvm_display_sh1107,
     &kvm_display_st7789,
     &kvm_display_dsi_ek79007,
+    &kvm_display_st7735,
 };
 
 #define RENDER_TICK_MS 1000 /* how often the driver is handed fresh telemetry */

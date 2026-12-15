@@ -2,6 +2,13 @@
 
 All notable changes to ESP-KVM are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/), and the project aims to follow semantic versioning while it is pre-1.0 (a new feature bumps the minor, a fix bumps the patch).
 
+## [Unreleased]
+
+### Added
+
+- The 1.8-inch ST7735S colour LCD (128x160) as a status display: Settings, Display, Panel, "ST7735S 128x160 1.8-inch SPI". It uses the same SPI pin settings as the round panel and turns in quarters. Untested on hardware.
+- A rotary encoder (an EC11, alone or on a display module): Settings, Buttons, Rotary encoder. Turning it pages the status display, or moves through the menu while it is open, and then a short press of any button picks. Untested on hardware.
+
 ## [0.99.3] - 2026-12-15
 
 ### Fixed

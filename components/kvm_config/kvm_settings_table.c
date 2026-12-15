@@ -108,15 +108,17 @@ static const char *const s_display_choices[] = {
     "SSD1309 128x64 (M5Stack Unit Glass2, untested)",
     "ST7789 240x240 (JetKVM Mini)",
     "EK79007 1024x600 7-inch DSI, touch",
+    "ST7735S 128x160 1.8-inch SPI",
 };
 /* How far the square colour panels turn, clockwise. */
 static const char *const s_disp_rotate[] = {"0", "90", "180", "270"};
 static const char *const s_disp_rotate_labels[] = {
     "Upright", "90° clockwise", "Upside down", "90° anticlockwise",
 };
-/* The disp_type values that are SPI LCDs: GC9A01 (2) and ST7789 (15). Their
-   pins show for both; the OLED's own I2C pins for everything else. */
-#define DISP_SPI_TYPES ((1 << 2) | (1 << 15))
+/* The disp_type values that are SPI LCDs: GC9A01 (2), ST7789 (15) and ST7735S
+   (17). Their pins show for all three; the OLED's own I2C pins for everything
+   else. */
+#define DISP_SPI_TYPES ((1 << 2) | (1 << 15) | (1 << 17))
 /* The 7-inch DSI panel (16): it has a reset and a backlight pin and a
    brightness, but no SPI pins. It turns upside down like an OLED, not in
    quarters. */
@@ -1263,6 +1265,40 @@ static const kvm_setting_t s_settings[] = {
                BTN3_SHOW, "btn3_gpio"),
     BTN_ROWS_X("Button 4", "btn4_gpio", "btn4_press", "btn4_hold", "btn4_runbook", "btn4_high", -1, 0, 0,
                BTN4_SHOW, "btn4_gpio"),
+    {
+        .key = "enc_a", .section = "buttons", .group = "Rotary encoder", .type = KVM_VT_INT,
+        .title = "GPIO for A",
+        .help = "A rotary encoder (an EC11, alone or on a display module): turning it pages the "
+                "status display, or moves through the menu on it while that is open, and a "
+                "short press of any button then picks. Wire its A and B contacts to two free "
+                "pins and its common to ground; a push on the knob is a button above. "
+                "-1 for none. Not tried with real hardware yet.",
+        .min = -1, .max = 54, .def = -1, .requires_cap = -1, .flags = KVM_SF_PIN,
+    },
+    {
+        .key = "enc_b", .section = "buttons", .group = "Rotary encoder", .type = KVM_VT_INT,
+        .title = "GPIO for B",
+        .help = "The encoder's other contact. If it turns the wrong way, swap A and B, or "
+                "use the setting below.",
+        .min = -1, .max = 54, .def = -1, .requires_cap = -1, .flags = KVM_SF_PIN | KVM_SF_SHOW_NE,
+        .visible_key = "enc_a", .visible_val = -1,
+    },
+    {
+        .key = "enc_steps", .section = "buttons", .group = "Rotary encoder", .type = KVM_VT_INT,
+        .title = "Steps per click",
+        .help = "How many contact changes one click of the knob makes. 4 for an EC11 with as "
+                "many clicks as pulses, the usual kind; 2 if one click moves two places; 1 if it "
+                "takes several clicks to move one.",
+        .min = 1, .max = 4, .def = 4, .requires_cap = -1, .flags = KVM_SF_SHOW_NE,
+        .visible_key = "enc_a", .visible_val = -1,
+    },
+    {
+        .key = "enc_reverse", .section = "buttons", .group = "Rotary encoder", .type = KVM_VT_BOOL,
+        .title = "Turn the other way",
+        .help = "On if clockwise goes backwards through the menu.",
+        .def = 0, .requires_cap = -1, .flags = KVM_SF_SHOW_NE,
+        .visible_key = "enc_a", .visible_val = -1,
+    },
 
     {
         .key = "ser_enable", .section = "power", .group = "Serial console", .type = KVM_VT_BOOL,

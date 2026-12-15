@@ -51,6 +51,13 @@ static int s_count;
 static int s_at = -1; /* -1 = closed */
 static int64_t s_last_ms;
 static bool s_confirming; /* the item shown waits for a second hold */
+static bool s_wheel;      /* an encoder works the menu: a press picks */
+
+/* How to pick, as the menu tells it: "hold" with buttons, "press" with a knob. */
+static const char *verb(void)
+{
+    return s_wheel ? "press" : "hold";
+}
 
 /* The media list, while it is open. In PSRAM: up to 2 KB for a few seconds. */
 #define MEDIA_MAX 32
@@ -119,7 +126,7 @@ static void draw_media(void)
 {
     const char *name = s_media[s_at].name;
     const bool in = strcmp(kvm_setting_str("msc_image"), name) == 0;
-    char title[24], detail[40];
+    char title[24], detail[40], how[20];
     if (s_at == s_media_count - 1) {
         snprintf(title, sizeof(title), "Back");
     } else if (!name[0]) {
@@ -136,19 +143,24 @@ static void draw_media(void)
         snprintf(detail, sizeof(detail), "%d/%d ..%s", s_at + 1, s_media_count,
                  name + (len > 14 ? len - 14 : 0));
     } else {
-        snprintf(detail, sizeof(detail), "%d/%d  %s", s_at + 1, s_media_count,
-                 s_at == s_media_count - 1 ? "hold to go back"
-                 : !name[0]                ? "hold to eject"
-                 : in                      ? "mounted"
-                                           : "hold to mount");
+        if (in && s_at != s_media_count - 1 && name[0]) {
+            snprintf(how, sizeof(how), "mounted");
+        } else {
+            snprintf(how, sizeof(how), "%s to %s", verb(),
+                     s_at == s_media_count - 1 ? "go back" : !name[0] ? "eject" : "mount");
+        }
+        snprintf(detail, sizeof(detail), "%d/%d  %s", s_at + 1, s_media_count, how);
     }
     /* A colour panel draws the entry as a disc or a stick with the whole name
        on it, what holding does and the count under it. */
     kvm_disp_pic_t pic = {.icon = media_icon(name, in)};
     snprintf(pic.label, sizeof(pic.label), "%.39s",
              !name[0] ? "Eject" : strcmp(name, "@rescue") == 0 ? "Rescue image" : name);
-    snprintf(pic.line1, sizeof(pic.line1), "%s",
-             !name[0] ? "hold to eject" : in ? "mounted" : "hold to mount");
+    if (in && name[0]) {
+        snprintf(pic.line1, sizeof(pic.line1), "mounted");
+    } else {
+        snprintf(pic.line1, sizeof(pic.line1), "%s to %s", verb(), !name[0] ? "eject" : "mount");
+    }
     snprintf(pic.line2, sizeof(pic.line2), "%d/%d", s_at + 1, s_media_count);
     kvm_display_notice_pic(title, detail, (s_at + 1) * 100 / s_media_count, IDLE_MS + 2000,
                            pic.icon ? &pic : NULL);
@@ -201,10 +213,11 @@ static void draw(void)
         return;
     }
     if (s_confirming) {
-        kvm_display_notice(s_items[s_at].label, "hold again: sure?", 100, IDLE_MS + 2000);
+        snprintf(detail, sizeof(detail), "%s again: sure?", verb());
+        kvm_display_notice(s_items[s_at].label, detail, 100, IDLE_MS + 2000);
         return;
     }
-    snprintf(detail, sizeof(detail), "%d/%d  hold to pick", s_at + 1, s_count);
+    snprintf(detail, sizeof(detail), "%d/%d  %s to pick", s_at + 1, s_count, verb());
     /* The TTL is a backstop: kvm_menu_tick closes the menu on time anyway. */
     kvm_display_notice(s_items[s_at].label, detail, (s_at + 1) * 100 / s_count, IDLE_MS + 2000);
 }
@@ -250,6 +263,26 @@ void kvm_menu_next(void)
     }
     s_last_ms = now_ms();
     draw();
+}
+
+void kvm_menu_prev(void)
+{
+    if (s_at < 0) {
+        return;
+    }
+    if (s_confirming) {
+        s_confirming = false; /* turning away says no, as a press does with buttons */
+    } else {
+        const int n = s_media ? s_media_count : s_count;
+        s_at = (s_at + n - 1) % n;
+    }
+    s_last_ms = now_ms();
+    draw();
+}
+
+void kvm_menu_set_wheel(bool wheel)
+{
+    s_wheel = wheel;
 }
 
 void kvm_menu_pick(void)

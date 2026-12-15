@@ -18,4 +18,5 @@ idf_component_register(
         kvm_hid
         kvm_storage
         esp_driver_gpio
+        kvm_board
 )

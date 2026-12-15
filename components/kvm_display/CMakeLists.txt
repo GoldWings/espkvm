@@ -8,6 +8,7 @@ idf_component_register(
         "drivers/sh1106/sh1106.c"
         "drivers/sh1107/sh1107.c"
         "drivers/gc9a01/gc9a01.c"
+        "drivers/st7735/st7735.c"
         "drivers/dsi/dsi_draw.c"
         "drivers/dsi/dsi_ek79007.c"
     INCLUDE_DIRS "include"

@@ -17,6 +17,7 @@ typedef enum {
     KVM_PANEL_DRV_SH1107 = 4,
     KVM_PANEL_DRV_ST7789 = 5,
     KVM_PANEL_DRV_DSI_EK79007 = 6,
+    KVM_PANEL_DRV_ST7735 = 7,
 } kvm_panel_drv_t;
 
 typedef struct {

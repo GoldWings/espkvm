@@ -46,6 +46,9 @@ static const kvm_panel_t k_panels[] = {
     {KVM_PANEL_DRV_ST7789, 240, 240, 0},
     /* A 7" 1024x600 MIPI-DSI panel with an EK79007 and GT911 touch. */
     {KVM_PANEL_DRV_DSI_EK79007, 1024, 600, 0},
+    /* The 1.8" ST7735S, often sold on one board with an EC11 encoder. The
+       driver turns it itself (disp_rotate), so this is the upright size. */
+    {KVM_PANEL_DRV_ST7735, 128, 160, 0},
 };
 
 const kvm_panel_t *kvm_panel_selected(void)
