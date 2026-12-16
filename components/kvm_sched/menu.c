@@ -234,6 +234,15 @@ bool kvm_menu_is_open(void)
 
 void kvm_menu_open(void)
 {
+    /* On a screen switched off (its own "Screen off", or a button), a menu
+       would open where nobody sees it and then take every turn and press
+       until it timed out, so nothing could light the screen again. The
+       press lights it instead; the next one opens the menu. */
+    if (!kvm_setting_bool("disp_enable")) {
+        ESP_LOGI(TAG, "screen is off: lighting it instead of opening");
+        kvm_display_next_page();
+        return;
+    }
     media_close();
     build();
     s_at = 0;
