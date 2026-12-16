@@ -561,6 +561,8 @@ static esp_err_t cmd(st7735_ctx_t *s, int c, const uint8_t *p, size_t n)
    power and gamma. The controller comes out of reset with most of these, but
    not all modules come out of reset the same, and this is the sequence they
    are all tested with. */
+static esp_err_t apply_turn(st7735_ctx_t *s, int quarter);
+
 static esp_err_t panel_init(st7735_ctx_t *s, int quarter)
 {
     if (s->rst >= 0) {
@@ -607,8 +609,19 @@ static esp_err_t panel_init(st7735_ctx_t *s, int quarter)
         }
     }
 
-    /* Quarter turns clockwise, done by the controller. The RAM offset follows
-       the axis it belongs to, so it swaps with them. */
+    err = apply_turn(s, quarter);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = cmd(s, CMD_DISPON, NULL, 0);
+    vTaskDelay(pdMS_TO_TICKS(20));
+    return err;
+}
+
+/* Quarter turns clockwise, done by the controller. The RAM offset follows
+   the axis it belongs to, so it swaps with them. */
+static esp_err_t apply_turn(st7735_ctx_t *s, int quarter)
+{
     static const uint8_t k_madctl[4] = {
         MADCTL_MX | MADCTL_MY, /* upright, connector at the bottom */
         MADCTL_MY | MADCTL_MV,
@@ -616,7 +629,7 @@ static esp_err_t panel_init(st7735_ctx_t *s, int quarter)
         MADCTL_MX | MADCTL_MV,
     };
     const uint8_t mad = (uint8_t)(k_madctl[quarter & 3] | (PANEL_BGR ? MADCTL_BGR : 0));
-    err = cmd(s, CMD_MADCTL, &mad, 1);
+    const esp_err_t err = cmd(s, CMD_MADCTL, &mad, 1);
     if (err != ESP_OK) {
         return err;
     }
@@ -631,9 +644,7 @@ static esp_err_t panel_init(st7735_ctx_t *s, int quarter)
         s->col_ofs = PANEL_COL_OFS;
         s->row_ofs = PANEL_ROW_OFS;
     }
-    err = cmd(s, CMD_DISPON, NULL, 0);
-    vTaskDelay(pdMS_TO_TICKS(20));
-    return err;
+    return ESP_OK;
 }
 
 /*
@@ -888,6 +899,20 @@ static void detach(void *ctx)
     free(s);
 }
 
+/* A new quarter is one MADCTL: the controller scans its RAM the other way
+   round, and the render that follows fills it at the new size. No reset, so
+   the glass does not blank as it would through detach() and attach(). */
+static esp_err_t turn(void *ctx, int quarter)
+{
+    st7735_ctx_t *s = ctx;
+    const esp_err_t err = apply_turn(s, quarter);
+    /* The picture page's buffer is the shape of its box, which turns too:
+       from on its side to upright it would be too small. */
+    heap_caps_free(s->pic);
+    s->pic = NULL;
+    return err;
+}
+
 /* Dark is the backlight off and the controller asleep. Without a backlight
    pin the light cannot go off, and a glass switched off over a lit backlight
    shows white (these are normally-white panels), so then the glass stays on
@@ -924,6 +949,7 @@ const kvm_display_driver_t kvm_display_st7735 = {
     .detach = detach,
     .next_render_ms = next_render_ms,
     .sleep = panel_sleep,
+    .turn = turn,
 };
 
 #endif /* CONFIG_KVM_ENABLE_DISPLAY */

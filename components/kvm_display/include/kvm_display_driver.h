@@ -233,6 +233,13 @@ typedef struct {
      * redraws the whole screen.
      */
     void (*sleep)(void *ctx, bool asleep);
+    /**
+     * Optional: turn the picture to @p quarter (0-3, clockwise) in place,
+     * keeping everything attach() set up; the next render() draws it the new
+     * way round. Without it a new quarter detaches and attaches the panel
+     * again, which blanks the glass for the length of an init.
+     */
+    esp_err_t (*turn)(void *ctx, int quarter);
     /** The panel can offer a new release and install it (a touch screen). */
     bool offers_updates;
 } kvm_display_driver_t;

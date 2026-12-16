@@ -449,7 +449,14 @@ static void display_task(void *arg)
         const bool want = kvm_setting_bool("disp_enable");
         const kvm_panel_t *sel = kvm_panel_selected();
         const int32_t new_turn = rotation();
-        const bool rotation_changed = new_turn != turn;
+        bool rotation_changed = new_turn != turn;
+        /* A new quarter alone, on a driver that turns in place: no re-attach,
+           so the glass does not blank at each detent of the menu's Rotation.
+           Upside down (the low bit) is still a re-attach. */
+        if (rotation_changed && ctx && want && sel == panel && drv->turn &&
+            (new_turn & 1) == (turn & 1) && drv->turn(ctx, (int)(new_turn >> 1) & 3) == ESP_OK) {
+            rotation_changed = false;
+        }
         turn = new_turn;
 
         /* Drop the panel if switched off, another one was picked, or the
