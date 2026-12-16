@@ -6,8 +6,8 @@ All notable changes to ESP-KVM are recorded here. The format follows [Keep a Cha
 
 ### Added
 
-- The 1.8-inch ST7735S colour LCD (128x160) as a status display: Settings, Display, Panel, "ST7735S 128x160 1.8-inch SPI". It uses the same SPI pin settings as the round panel and turns in quarters. Untested on hardware.
-- A rotary encoder (an EC11, alone or on a display module): Settings, Buttons, Rotary encoder. Turning it pages the status display, or moves through the menu while it is open, and then a short press of any button picks. Untested on hardware.
+- The 1.8-inch ST7735S colour LCD (128x160) as a status display: Settings, Display, Panel, "ST7735S 128x160 1.8-inch SPI". It uses the same SPI pin settings as the round panel and turns in quarters. Tried on a Waveshare ESP32-P4-NANO with a 1.8-inch module that also carries an EC11 and a START key. Without a backlight pin, switching the display off leaves it black rather than white.
+- A rotary encoder (an EC11, alone or on a display module): Settings, Buttons, Rotary encoder. Turning it pages the status display, or moves through the menu while it is open, and then a short press of any button picks.
 
 ## [0.99.3] - 2026-12-15
 

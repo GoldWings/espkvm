@@ -1272,7 +1272,7 @@ static const kvm_setting_t s_settings[] = {
                 "status display, or moves through the menu on it while that is open, and a "
                 "short press of any button then picks. Wire its A and B contacts to two free "
                 "pins and its common to ground; a push on the knob is a button above. "
-                "-1 for none. Not tried with real hardware yet.",
+                "-1 for none.",
         .min = -1, .max = 54, .def = -1, .requires_cap = -1, .flags = KVM_SF_PIN,
     },
     {

@@ -14,10 +14,11 @@
  * the ST7789 one sends commands this controller does not have; its own init
  * is a dozen commands, and the window and the pixel write are two more.
  *
- * NOT YET TRIED ON HARDWARE. Two things vary between batches of these modules
- * and may need changing once one is lit: the colour order (most 1.8" boards
- * are BGR, the "black tab" ones) and where the glass starts in the RAM (0,0 on
- * those; 2,1 on the "green tab" ones).
+ * Tried on one module so far: a 1.8" ST7735S with an EC11 and a START key on
+ * a 12-pin header, on a Waveshare ESP32-P4-NANO. Its colours are RGB, despite
+ * the common advice that 1.8" boards are BGR, and its glass starts at 0,0 in
+ * the RAM. Other batches may differ in both ("green tab" ones start at 2,1);
+ * PANEL_BGR and PANEL_COL_OFS / PANEL_ROW_OFS are the knobs.
  */
 #include "sdkconfig.h"
 
@@ -54,8 +55,9 @@
 #define NATIVE_H 160
 #define FB_PIXELS (NATIVE_W * NATIVE_H)
 
-/* Colour order and RAM offset of the usual "black tab" module; see the header. */
-#define PANEL_BGR 1
+/* Colour order and RAM offset of the module this was lit on; see the header.
+   Red and blue came out swapped with BGR. */
+#define PANEL_BGR 0
 #define PANEL_COL_OFS 0
 #define PANEL_ROW_OFS 0
 
@@ -862,7 +864,16 @@ static void detach(void *ctx)
         return;
     }
     if (s->io) {
-        cmd(s, CMD_DISPOFF, NULL, 0);
+        /* Switching the display off in Settings, or by a button, ends here.
+           With no backlight pin the light stays on, and DISPOFF over it is a
+           white glass; leave the glass on and black instead, as panel_sleep()
+           does. The controller keeps that frame once the bus is gone. */
+        if (s->bl < 0) {
+            fill(s, 0);
+            (void)flush(s);
+        } else {
+            cmd(s, CMD_DISPOFF, NULL, 0);
+        }
         esp_lcd_panel_io_del(s->io);
     }
     (void)spi_bus_free(CONFIG_KVM_GC9A01_SPI_HOST);
