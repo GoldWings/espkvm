@@ -81,6 +81,14 @@ void kvm_display_brightness_preview(int pct);
     set. */
 bool kvm_display_dimmable(void);
 
+/** Turn the picture by quarter (0-3, clockwise) until told otherwise,
+    without saving it; -1 goes back to the settings. For the menu's Rotation
+    entry. */
+void kvm_display_turn_preview(int quarter);
+
+/** True when the panel in use turns by quarters (disp_rotate). */
+bool kvm_display_turnable(void);
+
 /**
  * A newer release is out (@p version), or "" when there is none. A touch
  * screen shows it and installs it with @p install on a tap; the caller owns

@@ -1090,7 +1090,7 @@ static esp_err_t attach_ctrl(void **ctx, lcd_ctrl_t ctrl)
     /* Quarter turns clockwise, done by the controller: swap the axes for 90 and
        270, then mirror. The mirror bits flip the glass's own columns and rows,
        so a module wired X-mirrored (the GC9A01) just has X the other way. */
-    const int quarter = (int)kvm_setting_int("disp_rotate") & 3;
+    const int quarter = kvm_display_turn();
     bool mx = quarter == 1 || quarter == 2;
     const bool my = quarter == 2 || quarter == 3;
     if (ctrl == CTRL_ST7789) {

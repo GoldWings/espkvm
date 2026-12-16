@@ -284,6 +284,10 @@ esp_err_t kvm_display_picture_take(uint32_t timeout_ms, kvm_display_picture_fn f
     disp_night during the night hours once the clock is known. */
 int kvm_display_brightness(void);
 
+/** The quarter turn clockwise (0-3) to attach with: disp_rotate, or the one
+    the menu is showing before it is saved. */
+int kvm_display_turn(void);
+
 /** Install the release offered in update_to. ESP_ERR_NOT_FOUND when there
     is none. */
 esp_err_t kvm_display_install_update(void);

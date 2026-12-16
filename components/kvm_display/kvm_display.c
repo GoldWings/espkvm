@@ -98,6 +98,9 @@ static volatile bool s_dark;
 /* The menu's Brightness entry: the value on show while the knob turns, not
    saved until it is picked. 0 = none, the settings rule. */
 static volatile int s_bright_preview;
+/* The menu's Rotation entry: the quarter turn on show, not saved until it is
+   picked. -1 = none, disp_rotate rules. */
+static volatile int s_turn_preview = -1;
 
 /* The release offered on the screen (kvm_display_offer_update). */
 static portMUX_TYPE s_update_mu = portMUX_INITIALIZER_UNLOCKED;
@@ -416,9 +419,16 @@ static void gather(kvm_display_status_t *st)
 
 /* Both turn settings in one number: upside down (OLEDs, the DSI panel) and the colour
    panels' quarter turns. A change to either re-initialises the panel. */
+int kvm_display_turn(void)
+{
+    const int preview = s_turn_preview;
+    return preview >= 0 ? preview : (int)kvm_setting_int("disp_rotate") & 3;
+}
+
+/* A change here re-attaches the panel, which is how a turn takes effect. */
 static int32_t rotation(void)
 {
-    return kvm_setting_int("disp_rotate") * 2 + (kvm_setting_bool("disp_rotate_180") ? 1 : 0);
+    return kvm_display_turn() * 2 + (kvm_setting_bool("disp_rotate_180") ? 1 : 0);
 }
 
 static void display_task(void *arg)
@@ -582,6 +592,26 @@ void kvm_display_brightness_preview(int pct)
     }
 }
 
+void kvm_display_turn_preview(int quarter)
+{
+    s_turn_preview = quarter >= 0 ? quarter & 3 : -1;
+    if (s_task) {
+        xTaskNotifyGive(s_task);
+    }
+}
+
+/* The square colour panels turn by quarters (disp_rotate); the OLEDs and the
+   7-inch screen only turn upside down, which is another setting. */
+bool kvm_display_turnable(void)
+{
+    if (!kvm_setting_bool("disp_enable")) {
+        return false;
+    }
+    const kvm_panel_t *p = kvm_panel_selected();
+    return p && (p->drv == KVM_PANEL_DRV_GC9A01 || p->drv == KVM_PANEL_DRV_ST7789 ||
+                 p->drv == KVM_PANEL_DRV_ST7735);
+}
+
 /* The colour panels light through disp_bl and dim with it; the OLEDs light
    themselves and ignore it. */
 bool kvm_display_dimmable(void)
@@ -725,6 +755,16 @@ void kvm_display_brightness_preview(int pct)
 }
 
 bool kvm_display_dimmable(void)
+{
+    return false;
+}
+
+void kvm_display_turn_preview(int quarter)
+{
+    (void)quarter;
+}
+
+bool kvm_display_turnable(void)
 {
     return false;
 }

@@ -777,7 +777,7 @@ static esp_err_t attach(void **ctx)
     if (err != ESP_OK) {
         goto fail_bus;
     }
-    const int quarter = (int)kvm_setting_int("disp_rotate") & 3;
+    const int quarter = kvm_display_turn();
     err = panel_init(s, quarter);
     if (err != ESP_OK) {
         goto fail_io;

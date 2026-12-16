@@ -22,6 +22,9 @@
  * the knob moves it (a press steps it round, with buttons only) and the
  * backlight follows at once; picking saves it to disp_bright, and leaving any
  * other way puts the saved value back.
+ *
+ * Rotation, on the square colour panels, works the same way with the quarter
+ * turns: each detent turns the picture, picking saves it to disp_rotate.
  */
 #include "kvm_menu.h"
 
@@ -58,6 +61,8 @@ static int64_t s_last_ms;
 static bool s_confirming; /* the item shown waits for a second hold */
 static bool s_wheel;      /* an encoder works the menu: a press picks */
 static int s_bright = -1; /* the Brightness gauge on show, in percent; -1 = not */
+static int s_turn = -1;   /* the Rotation choice on show, quarters clockwise; -1 = not */
+static const char *const k_turns[4] = {"Upright", "Turned right", "Upside down", "Turned left"};
 
 /* The gauge's range is the setting's; a step is a tenth of it. */
 #define BRIGHT_MIN 5
@@ -112,6 +117,9 @@ static void build(void)
     add("Save clip", "clip", false);
     if (kvm_display_dimmable()) {
         add("Brightness", "@bright", false);
+    }
+    if (kvm_display_turnable()) {
+        add("Rotation", "@turn", false);
     }
     add("Screen off", "displaytoggle", false);
     if (kvm_cap_available(KVM_CAP_WIFI)) {
@@ -249,9 +257,37 @@ static void bright_step(int dir)
     kvm_display_brightness_preview(v);
 }
 
+/* The quarter turn on show, by name; the notice title keeps 15 characters. */
+static void draw_turn(void)
+{
+    char detail[40];
+    snprintf(detail, sizeof(detail), "%s to save", verb());
+    kvm_display_notice(k_turns[s_turn], detail, (s_turn + 1) * 25, IDLE_MS + 2000);
+}
+
+/* Leave the choice without saving: the picture goes back to the setting. */
+static void turn_close(void)
+{
+    if (s_turn >= 0) {
+        s_turn = -1;
+        kvm_display_turn_preview(-1);
+    }
+}
+
+/* Round either way: four quarters make the whole turn. */
+static void turn_step(int dir)
+{
+    s_turn = (s_turn + 4 + dir) & 3;
+    kvm_display_turn_preview(s_turn);
+}
+
 static void draw(void)
 {
     char detail[40]; /* the notice keeps 23 characters, "12/16  hold to pick" is 18 */
+    if (s_turn >= 0) {
+        draw_turn();
+        return;
+    }
     if (s_bright >= 0) {
         draw_bright();
         return;
@@ -292,6 +328,7 @@ void kvm_menu_open(void)
         return;
     }
     bright_close();
+    turn_close();
     media_close();
     build();
     s_at = 0;
@@ -304,6 +341,7 @@ void kvm_menu_open(void)
 static void close_menu(void)
 {
     bright_close();
+    turn_close();
     media_close();
     s_at = -1;
     kvm_display_notice_clear();
@@ -315,7 +353,9 @@ void kvm_menu_next(void)
         return;
     }
     /* A press while asked to confirm says no, and stays on the item. */
-    if (s_bright >= 0) {
+    if (s_turn >= 0) {
+        turn_step(1);
+    } else if (s_bright >= 0) {
         bright_step(1);
     } else if (s_confirming) {
         s_confirming = false;
@@ -331,7 +371,9 @@ void kvm_menu_prev(void)
     if (s_at < 0) {
         return;
     }
-    if (s_bright >= 0) {
+    if (s_turn >= 0) {
+        turn_step(-1);
+    } else if (s_bright >= 0) {
         bright_step(-1);
     } else if (s_confirming) {
         s_confirming = false; /* turning away says no, as a press does with buttons */
@@ -351,6 +393,15 @@ void kvm_menu_set_wheel(bool wheel)
 void kvm_menu_pick(void)
 {
     if (s_at < 0) {
+        return;
+    }
+    if (s_turn >= 0) {
+        const int q = s_turn;
+        const bool saved = kvm_setting_set_int("disp_rotate", q) == ESP_OK;
+        close_menu(); /* the saved turn is the one on show: no second re-attach */
+        ESP_LOGI(TAG, "rotation %d%s", q * 90, saved ? "" : ": not saved");
+        kvm_display_notice(k_turns[q], saved ? "saved" : "not saved", saved ? (q + 1) * 25 : -1,
+                           saved ? 2000 : 4000);
         return;
     }
     if (s_bright >= 0) {
@@ -408,6 +459,13 @@ void kvm_menu_pick(void)
         return;
     }
     const item_t it = s_items[s_at];
+    if (strcmp(it.action, "@turn") == 0) {
+        s_turn = kvm_display_turn();
+        kvm_display_turn_preview(s_turn);
+        s_last_ms = now_ms();
+        draw();
+        return;
+    }
     if (strcmp(it.action, "@bright") == 0) {
         int v = (int)kvm_setting_int("disp_bright");
         s_bright = v < BRIGHT_MIN ? BRIGHT_MIN : v > BRIGHT_MAX ? BRIGHT_MAX : v;
