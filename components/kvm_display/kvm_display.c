@@ -95,6 +95,9 @@ static volatile uint32_t s_page_presses;
    lights it again. */
 static volatile int64_t s_wake_us;
 static volatile bool s_dark;
+/* The menu's Brightness entry: the value on show while the knob turns, not
+   saved until it is picked. 0 = none, the settings rule. */
+static volatile int s_bright_preview;
 
 /* The release offered on the screen (kvm_display_offer_update). */
 static portMUX_TYPE s_update_mu = portMUX_INITIALIZER_UNLOCKED;
@@ -550,6 +553,10 @@ esp_err_t kvm_display_picture_take(uint32_t timeout_ms, kvm_display_picture_fn f
 
 int kvm_display_brightness(void)
 {
+    const int preview = s_bright_preview;
+    if (preview > 0) {
+        return preview;
+    }
     const int day = (int)kvm_setting_int("disp_bright");
     const int night = (int)kvm_setting_int("disp_night");
     if (night <= 0) {
@@ -565,6 +572,26 @@ int kvm_display_brightness(void)
     const int h = tm.tm_hour;
     const bool dark = from <= to ? h >= from && h < to : h >= from || h < to;
     return dark ? night : day;
+}
+
+void kvm_display_brightness_preview(int pct)
+{
+    s_bright_preview = pct > 0 ? (pct > 100 ? 100 : pct) : 0;
+    if (s_task) {
+        xTaskNotifyGive(s_task);
+    }
+}
+
+/* The colour panels light through disp_bl and dim with it; the OLEDs light
+   themselves and ignore it. */
+bool kvm_display_dimmable(void)
+{
+    if (!kvm_setting_bool("disp_enable") || kvm_setting_int("disp_bl") < 0) {
+        return false;
+    }
+    const kvm_panel_t *p = kvm_panel_selected();
+    return p && (p->drv == KVM_PANEL_DRV_GC9A01 || p->drv == KVM_PANEL_DRV_ST7789 ||
+                 p->drv == KVM_PANEL_DRV_DSI_EK79007 || p->drv == KVM_PANEL_DRV_ST7735);
 }
 
 void kvm_display_offer_update(const char *version, kvm_display_install_fn install)
@@ -690,6 +717,16 @@ void kvm_display_next_page(void)
 
 void kvm_display_toggle(void)
 {
+}
+
+void kvm_display_brightness_preview(int pct)
+{
+    (void)pct;
+}
+
+bool kvm_display_dimmable(void)
+{
+    return false;
 }
 
 void kvm_display_offer_update(const char *version, kvm_display_install_fn install)

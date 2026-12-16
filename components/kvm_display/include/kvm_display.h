@@ -73,6 +73,14 @@ void kvm_display_next_page(void);
 /** The status display off, or back on. */
 void kvm_display_toggle(void);
 
+/** Light the backlight at pct (1-100) until told otherwise, without saving
+    it; 0 goes back to the settings. For the menu's Brightness entry. */
+void kvm_display_brightness_preview(int pct);
+
+/** True when the panel in use has a backlight pin, so its brightness can be
+    set. */
+bool kvm_display_dimmable(void);
+
 /**
  * A newer release is out (@p version), or "" when there is none. A touch
  * screen shows it and installs it with @p install on a tap; the caller owns

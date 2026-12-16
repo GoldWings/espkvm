@@ -17,6 +17,11 @@
  * Virtual media opens a second list: the images on the card, the rescue image
  * and Eject. A hold offers the one shown to the target, through the "media"
  * action, so the console sees the choice at once.
+ *
+ * Brightness, on a panel with a backlight pin, turns the menu into a gauge:
+ * the knob moves it (a press steps it round, with buttons only) and the
+ * backlight follows at once; picking saves it to disp_bright, and leaving any
+ * other way puts the saved value back.
  */
 #include "kvm_menu.h"
 
@@ -52,6 +57,12 @@ static int s_at = -1; /* -1 = closed */
 static int64_t s_last_ms;
 static bool s_confirming; /* the item shown waits for a second hold */
 static bool s_wheel;      /* an encoder works the menu: a press picks */
+static int s_bright = -1; /* the Brightness gauge on show, in percent; -1 = not */
+
+/* The gauge's range is the setting's; a step is a tenth of it. */
+#define BRIGHT_MIN 5
+#define BRIGHT_MAX 100
+#define BRIGHT_STEP 10
 
 /* How to pick, as the menu tells it: "hold" with buttons, "press" with a knob. */
 static const char *verb(void)
@@ -99,6 +110,9 @@ static void build(void)
     }
     add("Screenshot", "screenshot", false);
     add("Save clip", "clip", false);
+    if (kvm_display_dimmable()) {
+        add("Brightness", "@bright", false);
+    }
     add("Screen off", "displaytoggle", false);
     if (kvm_cap_available(KVM_CAP_WIFI)) {
         /* Both restart the device into another network mode. */
@@ -205,9 +219,43 @@ static bool media_open(void)
     return true;
 }
 
+static void draw_bright(void)
+{
+    char detail[40];
+    snprintf(detail, sizeof(detail), "%d%%  %s to save", s_bright, verb());
+    kvm_display_notice("Brightness", detail, s_bright, IDLE_MS + 2000);
+}
+
+/* Leave the gauge without saving: the backlight goes back to the setting. */
+static void bright_close(void)
+{
+    if (s_bright >= 0) {
+        s_bright = -1;
+        kvm_display_brightness_preview(0);
+    }
+}
+
+/* One detent or press. The knob stops at either end; a button, which only
+   goes one way, comes round from the top to the bottom. */
+static void bright_step(int dir)
+{
+    int v = s_bright + dir * BRIGHT_STEP;
+    if (v > BRIGHT_MAX) {
+        v = s_wheel ? BRIGHT_MAX : BRIGHT_STEP;
+    } else if (v < BRIGHT_MIN) {
+        v = BRIGHT_MIN;
+    }
+    s_bright = v;
+    kvm_display_brightness_preview(v);
+}
+
 static void draw(void)
 {
     char detail[40]; /* the notice keeps 23 characters, "12/16  hold to pick" is 18 */
+    if (s_bright >= 0) {
+        draw_bright();
+        return;
+    }
     if (s_media) {
         draw_media();
         return;
@@ -243,6 +291,7 @@ void kvm_menu_open(void)
         kvm_display_next_page();
         return;
     }
+    bright_close();
     media_close();
     build();
     s_at = 0;
@@ -254,6 +303,7 @@ void kvm_menu_open(void)
 
 static void close_menu(void)
 {
+    bright_close();
     media_close();
     s_at = -1;
     kvm_display_notice_clear();
@@ -265,7 +315,9 @@ void kvm_menu_next(void)
         return;
     }
     /* A press while asked to confirm says no, and stays on the item. */
-    if (s_confirming) {
+    if (s_bright >= 0) {
+        bright_step(1);
+    } else if (s_confirming) {
         s_confirming = false;
     } else {
         s_at = (s_at + 1) % (s_media ? s_media_count : s_count);
@@ -279,7 +331,9 @@ void kvm_menu_prev(void)
     if (s_at < 0) {
         return;
     }
-    if (s_confirming) {
+    if (s_bright >= 0) {
+        bright_step(-1);
+    } else if (s_confirming) {
         s_confirming = false; /* turning away says no, as a press does with buttons */
     } else {
         const int n = s_media ? s_media_count : s_count;
@@ -297,6 +351,20 @@ void kvm_menu_set_wheel(bool wheel)
 void kvm_menu_pick(void)
 {
     if (s_at < 0) {
+        return;
+    }
+    if (s_bright >= 0) {
+        const int v = s_bright;
+        const bool saved = kvm_setting_set_int("disp_bright", v) == ESP_OK;
+        close_menu(); /* the saved value is the same, so the light does not blink */
+        ESP_LOGI(TAG, "brightness %d%%%s", v, saved ? "" : ": not saved");
+        if (saved) {
+            char detail[24];
+            snprintf(detail, sizeof(detail), "%d%%, saved", v);
+            kvm_display_notice("Brightness", detail, v, 2000);
+        } else {
+            kvm_display_notice("Brightness", "not saved", -1, 4000);
+        }
         return;
     }
     if (s_media) {
@@ -340,6 +408,14 @@ void kvm_menu_pick(void)
         return;
     }
     const item_t it = s_items[s_at];
+    if (strcmp(it.action, "@bright") == 0) {
+        int v = (int)kvm_setting_int("disp_bright");
+        s_bright = v < BRIGHT_MIN ? BRIGHT_MIN : v > BRIGHT_MAX ? BRIGHT_MAX : v;
+        kvm_display_brightness_preview(s_bright);
+        s_last_ms = now_ms();
+        draw();
+        return;
+    }
     if (strcmp(it.action, "@media") == 0) {
         s_last_ms = now_ms();
         if (!media_open()) {
