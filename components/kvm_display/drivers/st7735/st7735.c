@@ -359,8 +359,16 @@ static void page_network(st7735_ctx_t *s, const kvm_display_status_t *st)
         title(s, st, icon_net, "HOTSPOT");
         const int side = draw_join_qr(s, BAR_H + 4, st->join_qr);
         if (side > 0) {
-            text_fit(s, BAR_H + 8 + side, "scan to join", 1, C_WHITE);
-            text_fit(s, BAR_H + 20 + side, st->ssid, 1, C_GREY);
+            /* Two lines fit under the code on 160 px, not three. A phone
+               without a camera, or a laptop, needs the passphrase spelled
+               out more than anyone needs telling what a QR code is for. */
+            if (st->ap_pass[0]) {
+                text_fit(s, BAR_H + 8 + side, st->ssid, 1, C_GREY);
+                text_fit(s, BAR_H + 20 + side, st->ap_pass, 1, C_WHITE);
+            } else {
+                text_fit(s, BAR_H + 8 + side, "scan to join", 1, C_WHITE);
+                text_fit(s, BAR_H + 20 + side, st->ssid, 1, C_GREY);
+            }
             return;
         }
     }
