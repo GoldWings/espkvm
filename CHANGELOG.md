@@ -15,6 +15,18 @@ All notable changes to ESP-KVM are recorded here. The format follows [Keep a Cha
 
 - A press that opens the menu on the status display, made while the display is switched off, now lights the display instead. It used to open the menu out of sight, where it took every press and turn until it timed out, so the screen could not be brought back.
 
+## [0.99.4] - 2026-12-16
+
+### Added
+
+- An image for the Waveshare ESP32-P4-WIFI6-DB-POE-ETH: the PoE board with a dual-band ESP32-C5 and a rev 3.x chip. Read off its schematic, not run on one yet.
+- Several boards come in two versions, one with an ESP32-C6 and one with an ESP32-C5, and each version has its own image. When the image is for the other version, the console now says so under Wi-Fi chip and names the image to install. The Wi-Fi chip update stays off then, so a C6 image is never written into a C5.
+
+### Fixed
+
+- H.264 on rev 1.x chips is faster when most of the screen moves, such as a full-screen video: 8 fps instead of 6 at 1080p on an ESP32-P4-ETH. Since 0.91.2 the device looked for the parts that changed in every frame, which cost time for nothing when all of it changed. Now it stops looking until the picture calms down.
+- With "Click anywhere" on, a click on a window over the picture, such as closing "What this device can do", also took control of the target. Only a click on the picture itself does now.
+
 ## [0.99.3] - 2026-12-15
 
 ### Fixed
